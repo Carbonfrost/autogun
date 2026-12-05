@@ -31,9 +31,17 @@ const (
 	// ProtocolChromedp is a Binder for using Chrome DevTools Protocol and headless
 	// Chrome/Chromium to run the automation
 	ProtocolChromedp SupportedProtocol = iota
+
+	// ProtocolNetHttpClient is a Binder that drives a primitive, JavaScript-free
+	// headless browser built on the net/http client and the golang.org/x/net/html
+	// parser.
+	ProtocolNetHttpClient
 )
 
-var errNotSupportedProtocol = errors.New("unsupported binder")
+var (
+	errNotSupportedProtocol   = errors.New("unsupported protocol")
+	errProtocolNotImplemented = errors.New("net/http client protocol is not yet implemented")
+)
 
 // Bind converts the model into an automation driver
 func Bind(m *model.Model, opts ...Option) (*Driver, error) {
@@ -65,6 +73,8 @@ func (s SupportedProtocol) BindTask(cfg model.Task) (Task, error) {
 	switch s {
 	case ProtocolChromedp:
 		return bindTask(cfg), nil
+	case ProtocolNetHttpClient:
+		return nil, errProtocolNotImplemented
 	default:
 		return nil, errNotSupportedProtocol
 	}
@@ -91,6 +101,8 @@ func (s SupportedProtocol) NewExecAllocator(parent context.Context, opts *Alloca
 			defer cancelAllocator()
 			defer cancelInner()
 		}, nil
+	case ProtocolNetHttpClient:
+		return nil, nil, errProtocolNotImplemented
 	default:
 		return nil, nil, errNotSupportedProtocol
 	}
