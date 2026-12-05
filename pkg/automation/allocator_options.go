@@ -11,6 +11,7 @@ import (
 
 	"github.com/Carbonfrost/autogun/pkg/model"
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/remote"
 )
 
 // AllocatorOptions is a data-only representation of the union of exec
@@ -51,7 +52,7 @@ type AllocatorOptions struct {
 
 	// Remote allocator:
 
-	// NoModifyURL maps to chromedp.NoModifyURL. When true, the remote
+	// NoModifyURL maps to remote.NoModifyURL. When true, the remote
 	// allocator will not attempt to rewrite the provided websocket URL.
 	NoModifyURL *bool
 }
@@ -84,6 +85,11 @@ func (o *AllocatorOptions) execOptions() []chromedp.ExecAllocatorOption {
 	}
 	if o.WSURLReadTimeout != nil {
 		opts = append(opts, chromedp.WSURLReadTimeout(*o.WSURLReadTimeout))
+	}
+	if o.needsWebSocket() {
+		// chromedp talks to the browser over a pipe by default; the websocket
+		// timeout and remote debugging flags only work in websocket mode.
+		opts = append(opts, remote.WebSocket)
 	}
 	if o.UserDataDir != nil {
 		opts = append(opts, chromedp.UserDataDir(*o.UserDataDir))
@@ -119,10 +125,22 @@ func (o *AllocatorOptions) execOptions() []chromedp.ExecAllocatorOption {
 	return opts
 }
 
-func (o *AllocatorOptions) remoteOptions() []chromedp.RemoteAllocatorOption {
-	var opts []chromedp.RemoteAllocatorOption
+func (o *AllocatorOptions) needsWebSocket() bool {
+	if o.WSURLReadTimeout != nil {
+		return true
+	}
+	for _, name := range []string{"remote-debugging-port", "remote-debugging-address"} {
+		if v, ok := o.Flags[name]; ok && v != false {
+			return true
+		}
+	}
+	return false
+}
+
+func (o *AllocatorOptions) remoteOptions() []remote.Option {
+	var opts []remote.Option
 	if boolValue(o.NoModifyURL) {
-		opts = append(opts, chromedp.NoModifyURL)
+		opts = append(opts, remote.NoModifyURL)
 	}
 	return opts
 }

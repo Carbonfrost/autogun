@@ -43,7 +43,7 @@ func bindNetworkFilterStart(cfg *config.Network) Task {
 		mu := state.mu
 
 		ctx, _ = context.WithTimeout(ctx, 2*60*time.Second)
-		chromedp.ListenTarget(ctx, func(ev any) {
+		err := chromedp.Listen(ctx, func(ev any) {
 			e, ok := ev.(*cdpnetwork.EventResponseReceived)
 			if !ok || e.Response == nil {
 				return
@@ -65,7 +65,7 @@ func bindNetworkFilterStart(cfg *config.Network) Task {
 
 					fmt.Printf("Download starting: %s\n", responseURL)
 					eg.Go(func() error {
-						body, err := cdpnetwork.GetResponseBody(requestID).Do(ctx)
+						res, err := chromedp.Call(ctx, cdpnetwork.GetResponseBody, cdpnetwork.GetResponseBodyParams{RequestID: requestID})
 						if err != nil {
 							fmt.Printf("Download error: %s: %v\n", responseURL, err)
 							mu.Lock()
@@ -74,7 +74,7 @@ func bindNetworkFilterStart(cfg *config.Network) Task {
 							return nil
 						}
 						mu.Lock()
-						ar.OutputFiles[key] = &body
+						ar.OutputFiles[key] = &res.Body
 						mu.Unlock()
 						fmt.Printf("Download complete: %s\n", responseURL)
 						return nil
@@ -85,7 +85,7 @@ func bindNetworkFilterStart(cfg *config.Network) Task {
 				}
 			}
 		})
-		return nil
+		return err
 	})
 }
 

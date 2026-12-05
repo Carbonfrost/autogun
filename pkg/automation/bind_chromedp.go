@@ -12,18 +12,17 @@ import (
 
 	"github.com/Carbonfrost/autogun/pkg/model"
 	"github.com/chromedp/cdproto/browser"
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/device"
 	"github.com/zclconf/go-cty/cty"
 	"github.com/zclconf/go-cty/cty/gocty"
 )
 
-type produceQueryActionFunc = func(any, ...chromedp.QueryOption) chromedp.QueryAction
-type produceFileUserActionFunc = func(*[]byte) chromedp.Action
-type usingVariableFunc = func(msg *json.RawMessage) chromedp.Action
-type usingStringVariableFunc = func(txt *string) chromedp.Action
+type usingVariableFunc = func() chromedp.Action[json.RawMessage]
+type usingStringVariableFunc = func() chromedp.Action[string]
 
-func bindTask(task model.Task) chromedp.Action {
+func bindTask(task model.Task) Task {
 	switch t := task.(type) {
 	case *model.Navigate:
 		return taskThunk(func(c context.Context) (Task, error) {
@@ -31,22 +30,22 @@ func bindTask(task model.Task) chromedp.Action {
 			if err != nil {
 				return nil, err
 			}
-			return chromedp.Navigate(v.AsString()), nil
+			return action(chromedp.Navigate(v.AsString())), nil
 		})
 	case *model.NavigateForward:
-		return chromedp.NavigateForward()
+		return action(chromedp.NavigateForward())
 	case *model.NavigateBack:
-		return chromedp.NavigateBack()
+		return action(chromedp.NavigateBack())
 	case *model.WaitVisible:
-		return bindSelector(chromedp.WaitVisible, t.Selectors, t.Options)
+		return bindSelectorSteps(queryOf[chromedp.Void](chromedp.WaitVisible, chromedp.WaitVisible, chromedp.WaitVisible, chromedp.WaitVisible, chromedp.WaitVisible), t.Selectors, t.Options)
 	case *model.Click:
-		return bindSelector(chromedp.Click, t.Selectors, t.Options)
+		return bindSelectorSteps(queryOf[chromedp.Void](chromedp.Click, chromedp.Click, chromedp.Click, chromedp.Click, chromedp.Click), t.Selectors, t.Options)
 	case *model.DoubleClick:
-		return bindSelector(chromedp.DoubleClick, t.Selectors, t.Options)
+		return bindSelectorSteps(queryOf[chromedp.Void](chromedp.DoubleClick, chromedp.DoubleClick, chromedp.DoubleClick, chromedp.DoubleClick, chromedp.DoubleClick), t.Selectors, t.Options)
 	case *model.Blur:
-		return bindSelector(chromedp.Blur, t.Selectors, t.Options)
+		return bindSelectorSteps(queryOf[chromedp.Void](chromedp.Blur, chromedp.Blur, chromedp.Blur, chromedp.Blur, chromedp.Blur), t.Selectors, t.Options)
 	case *model.Clear:
-		return bindSelector(chromedp.Clear, t.Selectors, t.Options)
+		return bindSelectorSteps(queryOf[chromedp.Void](chromedp.Clear, chromedp.Clear, chromedp.Clear, chromedp.Clear, chromedp.Clear), t.Selectors, t.Options)
 	case *model.SendKeys:
 		return taskThunk(func(c context.Context) (Task, error) {
 			v, err := evalContext(c, t.Keys)
@@ -54,9 +53,7 @@ func bindTask(task model.Task) chromedp.Action {
 				return nil, err
 			}
 			keys := v.AsString()
-			return bindSelector(func(sel any, opts ...chromedp.QueryOption) chromedp.QueryAction {
-				return chromedp.SendKeys(sel, keys, opts...)
-			}, t.Selectors, t.Options), nil
+			return bindSelectorSteps(queryWithArg[chromedp.Void](keys, chromedp.SendKeys, chromedp.SendKeys, chromedp.SendKeys, chromedp.SendKeys, chromedp.SendKeys), t.Selectors, t.Options), nil
 		})
 	case *model.SetValue:
 		return taskThunk(func(c context.Context) (Task, error) {
@@ -65,9 +62,7 @@ func bindTask(task model.Task) chromedp.Action {
 				return nil, err
 			}
 			value := v.AsString()
-			return bindSelector(func(sel any, opts ...chromedp.QueryOption) chromedp.QueryAction {
-				return chromedp.SetValue(sel, value, opts...)
-			}, t.Selectors, t.Options), nil
+			return bindSelectorSteps(queryWithArg[chromedp.Void](value, chromedp.SetValue, chromedp.SetValue, chromedp.SetValue, chromedp.SetValue, chromedp.SetValue), t.Selectors, t.Options), nil
 		})
 	case *model.Emulate:
 		return taskThunk(func(c context.Context) (Task, error) {
@@ -79,48 +74,37 @@ func bindTask(task model.Task) chromedp.Action {
 				}
 				dev = &d
 			}
-			return chromedp.Emulate(bindDevice(*dev)), nil
+			return action(chromedp.Emulate(bindDevice(*dev))), nil
 		})
 	case *model.Sleep:
-		return chromedp.Sleep(t.Duration)
+		return action(chromedp.Sleep(t.Duration))
 	case *model.Reload:
-		return chromedp.Reload()
+		return action(chromedp.Reload())
 	case *model.Stop:
-		return chromedp.Stop()
+		return action(chromedp.Stop())
 	case *model.Screenshot:
 		filename := cmp.Or(t.Name, "screenshot.png")
 		if len(t.Selectors) == 0 {
-			return requestOutputFile(filename, chromedp.CaptureScreenshot)
+			return requestOutputFile(filename, chromedp.CaptureScreenshot())
 		}
 
-		return bindSelector(func(sel any, opts ...chromedp.QueryOption) chromedp.QueryAction {
-			curry := func(file *[]byte) chromedp.Action {
-				return chromedp.Screenshot(sel, file, opts...)
-			}
-			if t.Scale > 0 {
-				curry = func(file *[]byte) chromedp.Action {
-					return chromedp.ScreenshotScale(sel, t.Scale, file, opts...)
-				}
-			}
-
-			return requestOutputFile(filename, curry)
-		}, t.Selectors, t.Options)
+		q := queryOf[[]byte](chromedp.Screenshot, chromedp.Screenshot, chromedp.Screenshot, chromedp.Screenshot, chromedp.Screenshot)
+		if t.Scale > 0 {
+			q = queryWithArg[[]byte](t.Scale, chromedp.ScreenshotScale, chromedp.ScreenshotScale, chromedp.ScreenshotScale, chromedp.ScreenshotScale, chromedp.ScreenshotScale)
+		}
+		return requestOutputFile(filename, bindSelectorLast(q, t.Selectors, t.Options))
 
 	case *model.Eval:
-		return usingVariable(t.Name, func(msg *json.RawMessage) chromedp.Action {
-			return chromedp.Evaluate(t.Script, msg)
+		return usingVariable(t.Name, func() chromedp.Action[json.RawMessage] {
+			return chromedp.Evaluate[json.RawMessage](t.Script)
 		})
 
 	case *model.Title:
-		return usingStringVariable(t.Name, func(str *string) chromedp.Action {
-			return chromedp.Title(str)
-		})
+		return usingStringVariable(t.Name, chromedp.Title)
 
 	case *model.InnerHTML:
-		return usingStringVariable(t.Name, func(str *string) chromedp.Action {
-			return bindSelector(func(sel any, opts ...chromedp.QueryOption) chromedp.QueryAction {
-				return chromedp.InnerHTML(sel, str, opts...)
-			}, t.Selectors, t.Options)
+		return usingStringVariable(t.Name, func() chromedp.Action[string] {
+			return bindSelectorLast(queryOf[string](chromedp.InnerHTML, chromedp.InnerHTML, chromedp.InnerHTML, chromedp.InnerHTML, chromedp.InnerHTML), t.Selectors, t.Options)
 		})
 	case *model.StartNetworkFilter:
 		return bindNetworkFilterStart(t.Network)
@@ -129,21 +113,29 @@ func bindTask(task model.Task) chromedp.Action {
 		return bindNetworkFilterStop()
 
 	case *model.Version:
-		return printBrowserVersion(browser.GetVersion())
+		return printBrowserVersion()
 
 	default:
 		panic(fmt.Errorf("unexpected task type %T", t))
 	}
 }
 
-func printBrowserVersion(params *browser.GetVersionParams) TaskFunc {
+// action adapts a chromedp action to a Task, discarding its value.
+func action[T any](a chromedp.Action[T]) Task {
+	return TaskFunc(func(ctx context.Context) error {
+		_, err := chromedp.Run(ctx, a)
+		return err
+	})
+}
+
+func printBrowserVersion() TaskFunc {
 	return func(ctx context.Context) error {
-		protocolVersion, product, revision, userAgent, jsVersion, err := params.Do(ctx)
+		v, err := chromedp.CallBrowser(ctx, browser.GetVersion, cdp.Empty{})
 		if err != nil {
 			return err
 		}
 		fmt.Printf("Browser versions: %s/%s, %s, protocol=%s, js=%s\n",
-			product, revision, userAgent, protocolVersion, jsVersion)
+			v.Product, v.Revision, v.UserAgent, v.ProtocolVersion, v.JsVersion)
 		return nil
 	}
 }
@@ -156,36 +148,90 @@ func umarshalData(msg json.RawMessage) cty.Value {
 	return v
 }
 
-func bindSelector(fn produceQueryActionFunc, sels []*model.Selector, options *model.Options) Task {
-	var tasks chromedp.Tasks = make([]chromedp.Action, len(sels))
+type queryFuncs[T any] struct {
+	search func(chromedp.Search, ...chromedp.QueryOption) chromedp.Action[T]
+	css    func(chromedp.CSS, ...chromedp.QueryOption) chromedp.Action[T]
+	cssAll func(chromedp.CSSAll, ...chromedp.QueryOption) chromedp.Action[T]
+	id     func(chromedp.ID, ...chromedp.QueryOption) chromedp.Action[T]
+	jsPath func(chromedp.JSPath, ...chromedp.QueryOption) chromedp.Action[T]
+}
+
+func queryOf[T any](
+	search func(chromedp.Search, ...chromedp.QueryOption) chromedp.Action[T],
+	css func(chromedp.CSS, ...chromedp.QueryOption) chromedp.Action[T],
+	cssAll func(chromedp.CSSAll, ...chromedp.QueryOption) chromedp.Action[T],
+	id func(chromedp.ID, ...chromedp.QueryOption) chromedp.Action[T],
+	jsPath func(chromedp.JSPath, ...chromedp.QueryOption) chromedp.Action[T],
+) queryFuncs[T] {
+	return queryFuncs[T]{search, css, cssAll, id, jsPath}
+}
+
+func queryWithArg[T, A any](
+	arg A,
+	search func(chromedp.Search, A, ...chromedp.QueryOption) chromedp.Action[T],
+	css func(chromedp.CSS, A, ...chromedp.QueryOption) chromedp.Action[T],
+	cssAll func(chromedp.CSSAll, A, ...chromedp.QueryOption) chromedp.Action[T],
+	id func(chromedp.ID, A, ...chromedp.QueryOption) chromedp.Action[T],
+	jsPath func(chromedp.JSPath, A, ...chromedp.QueryOption) chromedp.Action[T],
+) queryFuncs[T] {
+	return queryFuncs[T]{
+		search: bindArg(search, arg),
+		css:    bindArg(css, arg),
+		cssAll: bindArg(cssAll, arg),
+		id:     bindArg(id, arg),
+		jsPath: bindArg(jsPath, arg),
+	}
+}
+
+func bindArg[S chromedp.Selectable, A, T any](f func(S, A, ...chromedp.QueryOption) chromedp.Action[T], arg A) func(S, ...chromedp.QueryOption) chromedp.Action[T] {
+	return func(sel S, opts ...chromedp.QueryOption) chromedp.Action[T] {
+		return f(sel, arg, opts...)
+	}
+}
+
+func (q queryFuncs[T]) bind(s *model.Selector, opts ...chromedp.QueryOption) chromedp.Action[T] {
+	switch s.By {
+	case model.ByJSPath:
+		return q.jsPath(chromedp.JSPath(s.Target), opts...)
+	case model.ByID:
+		return q.id(chromedp.ID(s.Target), opts...)
+	case model.ByQuery:
+		return q.css(chromedp.CSS(s.Target), opts...)
+	case model.ByQueryAll:
+		return q.cssAll(chromedp.CSSAll(s.Target), opts...)
+	default:
+		// model.BySearch and unset, which was the chromedp default
+		return q.search(chromedp.Search(s.Target), opts...)
+	}
+}
+
+func bindSelector[T any](q queryFuncs[T], sels []*model.Selector, options *model.Options) []chromedp.Action[T] {
+	actions := make([]chromedp.Action[T], len(sels))
 	for i, s := range sels {
 		opts := make([]chromedp.QueryOption, 0)
-		if s.By != "" {
-			opts = append(opts, bindSelectorBy(s.By))
-		}
 		if s.On != "" {
 			opts = append(opts, bindSelectorOn(s.On))
 		}
 		opts = append(opts, bindQueryOptions(options)...)
-		tasks[i] = fn(s.Target, opts...)
+		actions[i] = q.bind(s, opts...)
 	}
-	return tasks
+	return actions
 }
 
-func bindSelectorBy(s model.SelectorBy) chromedp.QueryOption {
-	switch s {
-	case model.BySearch:
-		return chromedp.BySearch
-	case model.ByJSPath:
-		return chromedp.ByJSPath
-	case model.ByID:
-		return chromedp.ByID
-	case model.ByQuery:
-		return chromedp.ByQuery
-	case model.ByQueryAll:
-		return chromedp.ByQueryAll
+func bindSelectorSteps(q queryFuncs[chromedp.Void], sels []*model.Selector, options *model.Options) Task {
+	return action(chromedp.Steps(bindSelector(q, sels, options)...))
+}
+
+func bindSelectorLast[T any](q queryFuncs[T], sels []*model.Selector, options *model.Options) chromedp.Action[T] {
+	actions := bindSelector(q, sels, options)
+	return func(ctx context.Context, t *chromedp.Target) (res T, err error) {
+		for _, a := range actions {
+			if res, err = a(ctx, t); err != nil {
+				return
+			}
+		}
+		return
 	}
-	return nil
 }
 
 func bindSelectorOn(s model.SelectorOn) chromedp.QueryOption {
@@ -238,35 +284,33 @@ func (d deviceImpl) Device() device.Info {
 	}
 }
 
-func requestOutputFile(name string, fn produceFileUserActionFunc) chromedp.Action {
-	return chromedp.ActionFunc(func(c context.Context) error {
+func requestOutputFile(name string, a chromedp.Action[[]byte]) Task {
+	return TaskFunc(func(c context.Context) error {
 		r := mustAutomationResult(c)
-		file := make([]byte, 2048)
+		file, err := chromedp.Run(c, a)
+		if err != nil {
+			return err
+		}
 		r.OutputFiles[name] = &file
-
-		act := fn(&file)
-		return act.Do(c)
+		return nil
 	})
 }
 
-func usingVariable(name string, fn usingVariableFunc) chromedp.Action {
-	return chromedp.ActionFunc(func(c context.Context) error {
+func usingVariable(name string, fn usingVariableFunc) Task {
+	return TaskFunc(func(c context.Context) error {
 		res := mustAutomationResult(c)
-		var msg json.RawMessage
+		msg, err := chromedp.Run(c, fn())
 		res.Outputs[name] = &msg
-		err := fn(&msg).Do(c)
 
 		evalContextFrom(c).Variables[name] = umarshalData(msg)
 		return err
 	})
 }
 
-func usingStringVariable(name string, fn usingStringVariableFunc) chromedp.Action {
-	return chromedp.ActionFunc(func(c context.Context) error {
+func usingStringVariable(name string, fn usingStringVariableFunc) Task {
+	return TaskFunc(func(c context.Context) error {
 		res := mustAutomationResult(c)
-		var str string
-
-		err := fn(&str).Do(c)
+		str, err := chromedp.Run(c, fn())
 
 		var msg json.RawMessage
 		msg, _ = json.Marshal(str)

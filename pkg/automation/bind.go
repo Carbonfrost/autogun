@@ -10,6 +10,7 @@ import (
 
 	"github.com/Carbonfrost/autogun/pkg/model"
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/remote"
 )
 
 // Option provides an option to the automation builder
@@ -103,7 +104,7 @@ func (s SupportedProtocol) NewRemoteAllocator(parent context.Context, url string
 		}
 		opts.warnExecOnlyForRemote()
 
-		allocatorContext, cancelAllocator := chromedp.NewRemoteAllocator(parent, url, opts.remoteOptions()...)
+		allocatorContext, cancelAllocator := remote.NewAllocator(parent, url, opts.remoteOptions()...)
 		res, cancelInner := chromedp.NewContext(
 			allocatorContext,
 		)

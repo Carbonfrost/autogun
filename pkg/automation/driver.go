@@ -52,7 +52,7 @@ func (d *Driver) Execute(ctx context.Context, auto *model.Automation) (*Result, 
 		return nil, err
 	}
 
-	return res, chromedp.Run(ctx, a)
+	return res, chromedp.Do(ctx, chromedp.Legacy(a))
 }
 
 func (d *Driver) buildAutomation(setup []model.Task, m *model.Automation) (*Automation, error) {
