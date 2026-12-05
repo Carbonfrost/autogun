@@ -35,6 +35,7 @@ var _ = Describe("Exprs", func() {
 		Entry(nil, "doubleclick"),
 		Entry(nil, "emulate"),
 		Entry(nil, "eval"),
+		Entry(nil, "id"),
 		Entry(nil, "inner_html"),
 		Entry(nil, "name"),
 		Entry(nil, "navigate"),
@@ -122,6 +123,49 @@ var _ = Describe("select propagation", func() {
 		}))
 		Expect(tasks[1]).To(Equal(&model.Click{
 			Selectors: []*model.Selector{{Target: "second", By: model.ByQueryAll}},
+		}))
+	})
+
+	It("matches by ID when using -id", func() {
+		tasks := evaluate("-id", "submit", "-click")
+		Expect(tasks).To(HaveLen(1))
+		Expect(tasks[0]).To(Equal(&model.Click{
+			Selectors: []*model.Selector{
+				{Target: "submit", By: model.ByID},
+			},
+		}))
+	})
+
+	It("splits the ID selector set on commas", func() {
+		tasks := evaluate("-id", "a,b", "-wait_visible")
+		Expect(tasks).To(HaveLen(1))
+		Expect(tasks[0]).To(Equal(&model.WaitVisible{
+			Selectors: []*model.Selector{
+				{Target: "a", By: model.ByID},
+				{Target: "b", By: model.ByID},
+			},
+		}))
+	})
+
+	It("replaces the selector set when -id is used again", func() {
+		tasks := evaluate("-id", "first", "-click", "-id", "second", "-click")
+		Expect(tasks).To(HaveLen(2))
+		Expect(tasks[0]).To(Equal(&model.Click{
+			Selectors: []*model.Selector{{Target: "first", By: model.ByID}},
+		}))
+		Expect(tasks[1]).To(Equal(&model.Click{
+			Selectors: []*model.Selector{{Target: "second", By: model.ByID}},
+		}))
+	})
+
+	It("replaces the selector set across -select and -id", func() {
+		tasks := evaluate("-select", "button", "-click", "-id", "submit", "-click")
+		Expect(tasks).To(HaveLen(2))
+		Expect(tasks[0]).To(Equal(&model.Click{
+			Selectors: []*model.Selector{{Target: "button", By: model.ByQueryAll}},
+		}))
+		Expect(tasks[1]).To(Equal(&model.Click{
+			Selectors: []*model.Selector{{Target: "submit", By: model.ByID}},
 		}))
 	})
 

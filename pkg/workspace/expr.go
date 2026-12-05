@@ -125,6 +125,19 @@ func Exprs() []*expr.Expr {
 			Evaluate: expr.BindEvaluator(Select, bind.Value[[]*model.Selector]("selectors")),
 		},
 		{
+			Name:     "id", // -id IDS
+			HelpText: "set the selector set applied to subsequent operations, matching by ID",
+			Args: []*cli.Arg{
+				{
+					Name:      "ids",
+					Value:     &internalcli.SelectorSet{By: model.ByID},
+					NArg:      1,
+					UsageText: "IDS",
+				},
+			},
+			Evaluate: expr.BindEvaluator(Select, bind.Value[[]*model.Selector]("ids")),
+		},
+		{
 			Name:     "name", // -name NAME
 			HelpText: "set the name or filename applied to subsequent operations",
 			Args: []*cli.Arg{

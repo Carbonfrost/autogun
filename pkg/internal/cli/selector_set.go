@@ -43,8 +43,10 @@ func (s *SelectorSet) Set(arg string) error {
 	return nil
 }
 
+// Reset clears the selectors that have been parsed. The By strategy is
+// retained because it is part of how the flag or expression operator was
+// declared rather than part of its parsed value.
 func (s *SelectorSet) Reset() {
-	s.By = ""
 	s.Selectors = nil
 }
 

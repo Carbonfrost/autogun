@@ -70,6 +70,25 @@ var _ = Describe("SelectorSet", func() {
 		})
 	})
 
+	Describe("Reset", func() {
+
+		It("clears the selectors", func() {
+			actual := new(internalcli.SelectorSet)
+			_ = actual.Set("button")
+			actual.Reset()
+
+			Expect(actual.Selectors).To(BeEmpty())
+		})
+
+		It("retains the strategy", func() {
+			actual := &internalcli.SelectorSet{By: model.ByID}
+			_ = actual.Set("button")
+			actual.Reset()
+
+			Expect(actual.By).To(Equal(model.ByID))
+		})
+	})
+
 	Describe("String", func() {
 		It("joins the selector targets with commas", func() {
 			actual := new(internalcli.SelectorSet)
