@@ -49,18 +49,10 @@ type AllocatorOptions struct {
 	NoDefaultBrowserCheck *bool
 	Headless              *bool // chromedp.Headless (also hide-scrollbars, mute-audio)
 	DisableGPU            *bool // chromedp.DisableGPU (also enable-unsafe-swiftshader)
-
-	// Remote allocator:
-
-	// NoModifyURL maps to remote.NoModifyURL. When true, the remote
-	// allocator will not attempt to rewrite the provided websocket URL.
-	NoModifyURL *bool
 }
 
 func (o *AllocatorOptions) warnRemoteOnlyForExec() {
-	if o.NoModifyURL != nil {
-		warnf("NoModifyURL is a remote allocator option; ignored for exec allocator")
-	}
+	// There are no longer any otpions that only apply to remote
 }
 
 func (o *AllocatorOptions) warnExecOnlyForRemote() {
@@ -139,9 +131,6 @@ func (o *AllocatorOptions) needsWebSocket() bool {
 
 func (o *AllocatorOptions) remoteOptions() []remote.Option {
 	var opts []remote.Option
-	if boolValue(o.NoModifyURL) {
-		opts = append(opts, remote.NoModifyURL)
-	}
 	return opts
 }
 

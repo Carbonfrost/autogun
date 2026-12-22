@@ -109,13 +109,6 @@ func (a *Allocator) SetWSURLReadTimeout(v time.Duration) error {
 	return nil
 }
 
-// SetNoModifyURL toggles preventing the remote allocator from rewriting the
-// websocket URL (remote allocator).
-func (a *Allocator) SetNoModifyURL(v bool) error {
-	a.ensureOptions().NoModifyURL = &v
-	return nil
-}
-
 // SetEnv appends NAME=value environment variables passed to the browser
 // process (exec allocator).
 func (a *Allocator) SetEnv(v []string) error {

@@ -35,7 +35,6 @@ func FlagsAndArgs() cli.Action {
 			{Uses: SetWSURLReadTimeout()},
 			{Uses: SetEnv()},
 			{Uses: SetFlag()},
-			{Uses: SetNoModifyURL()},
 		}...),
 	)
 }
@@ -207,17 +206,6 @@ func SetFlag(v ...[]string) cli.Action {
 			Value:    cli.List(),
 		},
 		withBinding((*automation.Allocator).SetFlag, v...),
-	)
-}
-
-func SetNoModifyURL(v ...bool) cli.Action {
-	return cli.Pipeline(
-		&cli.Prototype{
-			Name:     "no-modify-url",
-			HelpText: "do not rewrite the websocket URL (remote allocator)",
-			Value:    new(bool),
-		},
-		withBinding((*automation.Allocator).SetNoModifyURL, v...),
 	)
 }
 
