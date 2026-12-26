@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/Carbonfrost/joe-cli v0.25.0
-	github.com/chromedp/cdproto v0.162.4
+	github.com/chromedp/cdproto v0.162.5
 	github.com/chromedp/chromedp v0.24.8
 	github.com/hashicorp/hcl/v2 v2.26.0
 	github.com/onsi/ginkgo/v2 v2.34.0
