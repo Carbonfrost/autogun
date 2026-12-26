@@ -32,8 +32,18 @@ func Fmt(paramsopt ...FormatParams) cli.Action {
 			Name:     "fmt",
 			HelpText: "Apply formatting to files in the workspace",
 		},
-		bind.Call(formatSpec, useFormatParams()),
+		bind.Call(formatSpec, exactOrUse(useFormatParams, paramsopt)),
 	)
+}
+
+func exactOrUse[T any](useFactory func() bind.ActionBinder[T], paramsopt []T) bind.Binder[T] {
+	switch len(paramsopt) {
+	case 1:
+		return bind.Exact(paramsopt[0])
+	case 0:
+		return useFactory()
+	}
+	panic("expected 0 or 1 arg")
 }
 
 func useFormatParams() bind.ActionBinder[FormatParams] {

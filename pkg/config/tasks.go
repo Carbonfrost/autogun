@@ -1,6 +1,7 @@
 // Copyright 2025 The Autogun Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
+
 package config
 
 import (
@@ -475,7 +476,7 @@ func decodeEmulateBlock(block *hcl.Block) (*Emulate, hcl.Diagnostics) {
 // requiresExclusiveDevice reports an error when both the device attribute and
 // the device block are used together within an emulate block.
 func requiresExclusiveDevice(f *Emulate) mapper {
-	return func(block *hcl.Block) hcl.Diagnostics {
+	return func(_ *hcl.Block) hcl.Diagnostics {
 		if f.Device != "" && f.DeviceConfig != nil {
 			return hcl.Diagnostics{
 				{

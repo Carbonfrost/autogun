@@ -6,7 +6,6 @@ package workspace
 
 import (
 	"context"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -141,8 +140,4 @@ func (w *Workspace) EnsureAllocator() *automation.Allocator {
 		w.Allocator = &automation.Allocator{}
 	}
 	return w.Allocator
-}
-
-func logError(err error) {
-	fmt.Fprintln(os.Stderr, err)
 }

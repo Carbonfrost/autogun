@@ -17,9 +17,7 @@ type Model struct {
 func New(files ...*config.File) *Model {
 	m := &Model{}
 	for _, file := range files {
-		for _, auto := range fromConfigFile(file) {
-			m.Automations = append(m.Automations, auto)
-		}
+		m.Automations = append(m.Automations, fromConfigFile(file)...)
 	}
 	return m
 }

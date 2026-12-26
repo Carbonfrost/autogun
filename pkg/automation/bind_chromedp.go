@@ -65,7 +65,7 @@ func bindTask(task model.Task) Task {
 			return bindSelectorSteps(queryWithArg[chromedp.Void](value, chromedp.SetValue, chromedp.SetValue, chromedp.SetValue, chromedp.SetValue, chromedp.SetValue), t.Selectors, t.Options), nil
 		})
 	case *model.Emulate:
-		return taskThunk(func(c context.Context) (Task, error) {
+		return taskThunk(func(_ context.Context) (Task, error) {
 			dev := t.Device
 			if dev == nil {
 				d, ok := model.LookupDevice(t.DeviceID)

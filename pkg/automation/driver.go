@@ -147,7 +147,7 @@ func describeSelector(desc string, sels []*model.Selector, options *model.Option
 }
 
 func (d *Driver) flow(name string) Task {
-	return taskThunk(func(c context.Context) (Task, error) {
+	return taskThunk(func(_ context.Context) (Task, error) {
 		a := d.Automation(name)
 		if a == nil {
 			return nil, fmt.Errorf("automation not found %q", name)
@@ -157,7 +157,7 @@ func (d *Driver) flow(name string) Task {
 }
 
 func (d *Driver) runSource(source string) Task {
-	return taskThunk(func(c context.Context) (Task, error) {
+	return taskThunk(func(_ context.Context) (Task, error) {
 		root := os.DirFS(".")
 		p := config.NewParser(root)
 		file, diag := p.LoadFile(source)

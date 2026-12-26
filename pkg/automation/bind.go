@@ -32,10 +32,10 @@ const (
 	// Chrome/Chromium to run the automation
 	ProtocolChromedp SupportedProtocol = iota
 
-	// ProtocolNetHttpClient is a Binder that drives a primitive, JavaScript-free
+	// ProtocolNetHTTPClient is a Binder that drives a primitive, JavaScript-free
 	// headless browser built on the net/http client and the golang.org/x/net/html
 	// parser.
-	ProtocolNetHttpClient
+	ProtocolNetHTTPClient
 )
 
 var (
@@ -73,7 +73,7 @@ func (s SupportedProtocol) BindTask(cfg model.Task) (Task, error) {
 	switch s {
 	case ProtocolChromedp:
 		return bindTask(cfg), nil
-	case ProtocolNetHttpClient:
+	case ProtocolNetHTTPClient:
 		return nil, errProtocolNotImplemented
 	default:
 		return nil, errNotSupportedProtocol
@@ -101,7 +101,7 @@ func (s SupportedProtocol) NewExecAllocator(parent context.Context, opts *Alloca
 			defer cancelAllocator()
 			defer cancelInner()
 		}, nil
-	case ProtocolNetHttpClient:
+	case ProtocolNetHTTPClient:
 		return nil, nil, errProtocolNotImplemented
 	default:
 		return nil, nil, errNotSupportedProtocol
