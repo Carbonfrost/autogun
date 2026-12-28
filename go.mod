@@ -8,7 +8,7 @@ require (
 	github.com/chromedp/chromedp v0.24.8
 	github.com/hashicorp/hcl/v2 v2.26.0
 	github.com/onsi/ginkgo/v2 v2.34.0
-	github.com/onsi/gomega v1.47.2
+	github.com/onsi/gomega v1.47.4
 	github.com/spf13/afero v1.16.1
 	github.com/zclconf/go-cty v1.20.1
 	golang.org/x/sync v0.25.0
